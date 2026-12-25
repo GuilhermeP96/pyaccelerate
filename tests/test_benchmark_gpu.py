@@ -151,6 +151,21 @@ class TestGpuBenchmarkSemantics(unittest.TestCase):
                 self.assertFalse(result["compute_succeeded"])
                 self.assertNotIn("gflops", result)
 
+    def test_intel_default_queue_does_not_prove_gpu_execution(self):
+        dpnp = SimpleNamespace(
+            random=SimpleNamespace(random=lambda *_a: _Array()),
+            float32=object(),
+        )
+        result = _run("intel", {"dpnp": dpnp})
+        self.assertFalse(result["available"])
+        self.assertTrue(result["device_detected"])
+        self.assertFalse(result["compute_succeeded"])
+        self.assertEqual(result["detected_backend"], "intel")
+        self.assertEqual(result["backend"], "unverified")
+        self.assertEqual(result["unverified_backend"], "dpnp")
+        self.assertIn("unverified_time_s", result)
+        self.assertNotIn("gflops", result)
+
     def test_intel_import_failure_is_not_a_successful_benchmark(self):
         result = _run("intel", {"dpnp": None})
         self.assertFalse(result["available"])
