@@ -193,8 +193,18 @@ def run_gpu(
     independently of device_detected. OpenCL currently runs only a CPU proxy;
     its measurements use proxy_* fields and must not be used as GPU throughput.
     Intel timing is unverified until the selected GPU and completion are proven.
+    Non-positive size or iterations return an error without compute dispatch.
     """
     from pyaccelerate.gpu import gpu_available, best_gpu, detect_all
+
+    if size <= 0 or iterations <= 0:
+        return {
+            "benchmark": "gpu_compute",
+            "available": False,
+            "device_detected": bool(detect_all()),
+            "compute_succeeded": False,
+            "error": "size and iterations must be > 0",
+        }
 
     if not gpu_available():
         return {
