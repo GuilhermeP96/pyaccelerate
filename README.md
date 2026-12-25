@@ -223,7 +223,9 @@ pyaccelerate iot           # IoT / SBC board details
 pyaccelerate version       # Print version
 ```
 
-In `pyaccelerate benchmark` (including `--json`), `gpu.device_detected` reports hardware detection separately from `gpu.compute_succeeded` and `gpu.available`, which report successful GPU benchmarking. A failed computation has no GPU `gflops` result. OpenCL currently uses a NumPy CPU proxy: `backend` is `cpu`, the detected device/backend are retained separately, and the proxy measurements are reported under `proxy_*` rather than GPU `gflops`. Intel's default `dpnp` path reports unverified timing until the selected GPU and completed computation are established; this also does not contribute GPU throughput.
+In `pyaccelerate benchmark` (including `--json`), `gpu.device_detected` reports hardware detection separately from `gpu.compute_succeeded` and `gpu.available`, which report successful GPU benchmarking. A failed computation has no GPU `gflops` result. OpenCL currently uses a NumPy CPU proxy: `backend` is `cpu`, the detected device/backend are retained separately, and the proxy measurements are reported under `proxy_*` rather than GPU `gflops`. Intel's default `dpnp` path reports unverified timing until the selected GPU and completed computation are established; this also does not contribute GPU throughput. Non-positive GPU benchmark sizes or iteration counts are rejected without running a compute backend.
+
+Profiles created before these benchmark corrections may include unqualified GPU throughput and scores. Requalify them manually before relying on or applying them; this correction does not delete saved profiles or automatically rerun auto-tune.
 
 ## ARM / Android / Termux Support
 
