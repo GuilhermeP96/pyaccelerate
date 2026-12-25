@@ -189,14 +189,18 @@ def run_gpu(
 ) -> Dict[str, Any]:
     """GPU compute throughput: element-wise operations on a large array.
 
-    Falls back to a CPU result if no GPU backend is available.
+    available and compute_succeeded indicate a completed GPU benchmark,
+    independently of device_detected. OpenCL currently runs only a CPU proxy;
+    its measurements use proxy_* fields and must not be used as GPU throughput.
     """
-    from pyaccelerate.gpu import gpu_available, best_gpu
+    from pyaccelerate.gpu import gpu_available, best_gpu, detect_all
 
     if not gpu_available():
         return {
             "benchmark": "gpu_compute",
             "available": False,
+            "device_detected": bool(detect_all()),
+            "compute_succeeded": False,
             "note": "No usable GPU — skipped",
         }
 
@@ -207,6 +211,8 @@ def run_gpu(
     mem_info = {}
     if gpu:
         mem_info = {
+            "detected_device": gpu.name,
+            "detected_backend": backend,
             "dedicated_vram_gb": round(gpu.memory_gb, 2),
             "shared_vram_gb": round(gpu.shared_memory_gb, 2),
             "total_vram_gb": round(gpu.total_memory_gb, 2),
@@ -224,6 +230,8 @@ def run_gpu(
         result = {"benchmark": "gpu_compute", "available": False, "note": "Unsupported backend"}
 
     result.update(mem_info)
+    result["device_detected"] = gpu is not None or bool(detect_all())
+    result["compute_succeeded"] = result["available"]
     return result
 
 
@@ -253,7 +261,13 @@ def _bench_cuda(size: int, iterations: int, gpu: Any) -> Dict[str, Any]:
             "gflops": round(ops / elapsed / 1e9, 2) if elapsed > 0 else 0,
         }
     except Exception as exc:
-        return {"benchmark": "gpu_compute", "available": True, "error": str(exc)}
+        return {
+            "benchmark": "gpu_compute",
+            "available": False,
+            "backend": "cuda",
+            "device": gpu.name,
+            "error": str(exc),
+        }
 
 
 def _bench_opencl(size: int, iterations: int, gpu: Any) -> Dict[str, Any]:
@@ -270,17 +284,28 @@ def _bench_opencl(size: int, iterations: int, gpu: Any) -> Dict[str, Any]:
         ops = size * 2 * iterations
         return {
             "benchmark": "gpu_compute",
-            "available": True,
-            "backend": "opencl",
-            "device": gpu.name,
+            "available": False,
+            "backend": "cpu",
+            "device": "CPU",
             "elements": size,
             "iterations": iterations,
-            "time_s": round(elapsed, 4),
-            "gflops": round(ops / elapsed / 1e9, 2) if elapsed > 0 else 0,
-            "note": "OpenCL benchmark uses numpy host-side as proxy",
+            "proxy_backend": "numpy",
+            "proxy_succeeded": True,
+            "proxy_time_s": round(elapsed, 4),
+            "proxy_gflops": round(ops / elapsed / 1e9, 2) if elapsed > 0 else 0,
+            "note": "OpenCL GPU benchmark not run; NumPy CPU proxy only",
         }
     except Exception as exc:
-        return {"benchmark": "gpu_compute", "available": True, "error": str(exc)}
+        return {
+            "benchmark": "gpu_compute",
+            "available": False,
+            "backend": "cpu",
+            "device": "CPU",
+            "proxy_backend": "numpy",
+            "proxy_succeeded": False,
+            "error": str(exc),
+            "note": "OpenCL GPU benchmark not run; NumPy CPU proxy failed",
+        }
 
 
 def _bench_intel(size: int, iterations: int, gpu: Any) -> Dict[str, Any]:
@@ -306,7 +331,13 @@ def _bench_intel(size: int, iterations: int, gpu: Any) -> Dict[str, Any]:
             "gflops": round(ops / elapsed / 1e9, 2) if elapsed > 0 else 0,
         }
     except Exception as exc:
-        return {"benchmark": "gpu_compute", "available": True, "error": str(exc)}
+        return {
+            "benchmark": "gpu_compute",
+            "available": False,
+            "backend": "intel",
+            "device": gpu.name,
+            "error": str(exc),
+        }
 
 
 # ═══════════════════════════════════════════════════════════════════════════
