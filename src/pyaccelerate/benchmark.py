@@ -192,6 +192,7 @@ def run_gpu(
     available and compute_succeeded indicate a completed GPU benchmark,
     independently of device_detected. OpenCL currently runs only a CPU proxy;
     its measurements use proxy_* fields and must not be used as GPU throughput.
+    Intel timing is unverified until the selected GPU and completion are proven.
     """
     from pyaccelerate.gpu import gpu_available, best_gpu, detect_all
 
@@ -319,16 +320,15 @@ def _bench_intel(size: int, iterations: int, gpu: Any) -> Dict[str, Any]:
             c = a * b + a
         elapsed = time.perf_counter() - t0
 
-        ops = size * 2 * iterations
         return {
             "benchmark": "gpu_compute",
-            "available": True,
-            "backend": "intel",
-            "device": gpu.name,
+            "available": False,
+            "backend": "unverified",
             "elements": size,
             "iterations": iterations,
-            "time_s": round(elapsed, 4),
-            "gflops": round(ops / elapsed / 1e9, 2) if elapsed > 0 else 0,
+            "unverified_backend": "dpnp",
+            "unverified_time_s": round(elapsed, 4),
+            "note": "Intel GPU device and completion not verified; timing is not GPU throughput",
         }
     except Exception as exc:
         return {
