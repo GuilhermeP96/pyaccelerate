@@ -32,7 +32,7 @@ def _device(backend):
     )
 
 
-def _run(backend, libraries=None, *, usable=True, detected=True):
+def _run(backend, libraries=None, *, usable=True, detected=True, size=4, iterations=2):
     gpu = _device(backend)
     gpu_module = SimpleNamespace(
         gpu_available=lambda: usable,
@@ -41,10 +41,28 @@ def _run(backend, libraries=None, *, usable=True, detected=True):
     )
     modules = {"pyaccelerate.gpu": gpu_module, **(libraries or {})}
     with patch.dict(sys.modules, modules):
-        return benchmark.run_gpu(size=4, iterations=2)
+        return benchmark.run_gpu(size=size, iterations=iterations)
 
 
 class TestGpuBenchmarkSemantics(unittest.TestCase):
+    def test_non_positive_dimensions_are_rejected_before_backend_dispatch(self):
+        for size, iterations in ((0, 1), (-1, 1), (4, 0), (4, -1)):
+            for detected in (True, False):
+                with self.subTest(size=size, iterations=iterations, detected=detected):
+                    with patch.object(
+                        benchmark, "_bench_cuda", return_value={"available": True}
+                    ) as cuda:
+                        result = _run(
+                            "cuda", usable=detected, detected=detected,
+                            size=size, iterations=iterations,
+                        )
+                    cuda.assert_not_called()
+                    self.assertFalse(result["available"])
+                    self.assertIs(result["device_detected"], detected)
+                    self.assertFalse(result["compute_succeeded"])
+                    self.assertEqual(result["error"], "size and iterations must be > 0")
+                    self.assertNotIn("gflops", result)
+
     def test_cuda_success_preserves_gpu_throughput_after_synchronization(self):
         sync_calls = []
 
